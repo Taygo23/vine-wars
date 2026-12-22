@@ -23,4 +23,40 @@ function buy(item, price) {
   if (item === 'Gold skin')
     document.querySelector('a-box').setAttribute('color', 'gold');
 }
+</script><style>body, canvas { touch-action: none; }</style>
+<script>
+const cam = document.createElement('a-camera');
+cam.setAttribute('look-controls', 'enabled: false');
+document.querySelector('a-scene').appendChild(cam);
+
+let move, look, mx = 0, mz = 0, yaw = 0, pitch = 0;
+addEventListener('pointerdown', e => {
+  if (e.target.tagName === 'BUTTON') return;
+  const f = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  if (e.clientX < innerWidth / 2) move = f; else look = f;
+});
+addEventListener('pointermove', e => {
+  if (move && e.pointerId === move.id) {
+    mx = Math.max(-1, Math.min(1, (e.clientX - move.x) / 50));
+    mz = Math.max(-1, Math.min(1, (e.clientY - move.y) / 50));
+  }
+  if (look && e.pointerId === look.id) {
+    yaw -= (e.clientX - look.x) * 0.006;
+    pitch = Math.max(-1.2, Math.min(1.2, pitch - (e.clientY - look.y) * 0.005));
+    look.x = e.clientX; look.y = e.clientY;
+  }
+});
+function end(e) {
+  if (move && e.pointerId === move.id) { move = null; mx = mz = 0; }
+  if (look && e.pointerId === look.id) look = null;
+}
+addEventListener('pointerup', end);
+addEventListener('pointercancel', end);
+
+setInterval(() => {
+  if (!cam.object3D) return;
+  cam.object3D.rotation.set(pitch, yaw, 0, 'YXZ');
+  cam.object3D.position.x += (mx * Math.cos(yaw) + mz * Math.sin(yaw)) * 0.08;
+  cam.object3D.position.z += (mz * Math.cos(yaw) - mx * Math.sin(yaw)) * 0.08;
+}, 16);
 </script>
