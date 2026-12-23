@@ -31,4 +31,145 @@ function mesh(g,c,x=0,y=0,z=0,p=scene){const m=new T.Mesh(g,new T.MeshLambertMat
 mesh(new T.BoxGeometry(50,1,70),'#6abf4b',0,-.5,0);
 mesh(new T.BoxGeometry(50,.02,.4),'#fff');
 const rocks=[[-8,8,2,1.2],[7,12,1.5,2],[0,0,3,1.5],[-12,-6,1,4],[11,-9,2,1],[-5,-16,1.5,2.2],[6,-18,1,3.5],[14,3,1,4],[-15,17,1.5,2],[3,19,1,1]];
-rocks.forEach(([x,z,s,h])=>mesh(new T.CylinderGeometry(s,s*1.2,h,7),h>3?'#8a5a33':'#8d
+rocks.forEach(([x,z,s,h])=>mesh(new T.CylinderGeometry(s,s*1.2,h,7),h>3?'#8a5a33':'#8d99ae',x,h/2,z));
+const ground=p=>rocks.reduce((g,[x,z,s,h])=>Math.hypot(p.x-x,p.z-z)<s?Math.max(g,h):g,0);
+
+const COL=['#2f6bff','#ff4d4d'],HOME=[V().set(0,0,28),V().set(0,0,-28)],score=[0,0];
+const flags=HOME.map((h,t)=>{const g=new T.Group();mesh(new T.CylinderGeometry(.06,.06,3),'#444',0,1.5,0,g);mesh(new T.BoxGeometry(1.1,.7,.06),COL[t],.6,2.6,0,g);scene.add(g);g.position.copy(h);return{g,t,holder:null}});
+function ape(team){const g=new T.Group();mesh(new T.SphereGeometry(.55,10,8),COL[team],0,.8,0,g);mesh(new T.SphereGeometry(.35,10,8),'#4a342a',0,1.5,0,g);[-.6,.6].forEach(x=>mesh(new T.SphereGeometry(.25,8,6),'#4a342a',x,.4,0,g));g.userData.fur=g.children[0].material;g.userData.arms=[-.65,.65].map(x=>mesh(new T.CylinderGeometry(.13,.16,1),'#4a342a',x,.8,0,g));scene.add(g);return g}
+const me={team:0,pos:V()};
+const bots=[[1,-5,'raid'],[1,0,'guard'],[1,5,'guard'],[0,4,'raid']].map(([team,x,job])=>({team,x,job,g:ape(team),pos:V()}));
+const actors=[me,...bots];
+const mine=ape(0),twin=ape(0);
+mesh(new T.BoxGeometry(6.4,.25,.2),'#8a5a33',0,3.2,32);[-3.2,3.2].forEach(x=>mesh(new T.BoxGeometry(.25,3.2,.2),'#8a5a33',x,1.6,32));
+const arms=[-.45,.45].map(x=>{const a=mesh(new T.CylinderGeometry(.08,.12,.8),'#4a342a',x,-.55,-.8,cam);a.rotation.x=-1;return a});
+let coins=100,owned=[],skin='',walk=0;
+try{const d=JSON.parse(localStorage.getItem('vinewars'));if(d)({coins,owned,skin}=d)}catch(e){}
+function bank(){
+  $('bank').textContent='Coins: '+coins+'. Tag +10, capture +50';
+  const c={gold:'#ffd000',pink:'#ff70c0'}[skin]||COL[0];
+  [mine,twin].forEach(g=>g.userData.fur.color.set(c));
+  try{localStorage.setItem('vinewars',JSON.stringify({coins,owned,skin}))}catch(e){}
+}
+$('shop').onclick=()=>$('store').hidden=!$('store').hidden;
+document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
+  const i=b.dataset.i,p=+b.dataset.p,isSkin=i==='gold'||i==='pink';
+  if(!owned.includes(i)){
+    if(coins<p)return say('Not enough coins');
+    coins-=p;if(isSkin)owned.push(i);
+  }
+  if(isSkin)skin=i;else power=i;
+  say(isSkin?i+' skin on':i+' ready, press Power');bank();
+});
+bank();
+let vel=V(),yaw=0,pitch=0,power=null,fast=0,high=0,frozen=0,over=0,note='',noteEnd=0,clock=0;
+const say=s=>{note=s;noteEnd=clock+2.5};
+function send(a){
+  flags.forEach(f=>{if(f.holder===a){f.holder=null;f.g.position.copy(HOME[f.t])}});
+  if(a===me){const h=r.xr.isPresenting?cam.position:V();rig.position.set(HOME[0].x-h.x,0,HOME[0].z-h.z);vel.set(0,0,0)}
+  else a.g.position.set(a.x,0,HOME[a.team].z);
+}
+function reset(){actors.forEach(send);score.fill(0);over=0}
+
+const orbs=['speed','jump','freeze','speed','jump','freeze'].map((k,i)=>{const m=mesh(new T.IcosahedronGeometry(.4),{speed:'#ffd000',jump:'#c77dff',freeze:'#e0fbff'}[k],(i%2?1:-1)*(5+i*2),1,[14,-14,6,-6,22,-22][i]);return{m,k,back:0}});
+function use(){
+  if(over)return reset();
+  if(!power)return say('Touch an orb to get a power');
+  if(power==='speed')fast=clock+6;if(power==='jump')high=clock+8;if(power==='freeze')frozen=clock+4;
+  say(power+' on');power=null;
+}
+const keys={};let jump=0,stick=null,look=null,mx=0,my=0;
+onkeydown=e=>{keys[e.code]=1;if(e.code==='Space')jump=1;if(e.code==='KeyE')use()};onkeyup=e=>keys[e.code]=0;
+$('pw').onclick=use;$('jp').onclick=()=>jump=1;
+const el=r.domElement;
+el.onpointerdown=e=>{const p={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.clientX<innerWidth/2)stick=p;else look=p;el.setPointerCapture(e.pointerId)};
+el.onpointermove=e=>{
+  if(stick&&e.pointerId===stick.id){mx=Math.max(-1,Math.min(1,(e.clientX-stick.x)/50));my=Math.max(-1,Math.min(1,(e.clientY-stick.y)/50))}
+  if(look&&e.pointerId===look.id){yaw-=(e.clientX-look.x)*.006;pitch=Math.max(-1.2,Math.min(1.2,pitch-(e.clientY-look.y)*.005));look.x=e.clientX;look.y=e.clientY}
+};
+el.onpointerup=el.onpointercancel=e=>{if(stick&&e.pointerId===stick.id){stick=null;mx=my=0}if(look&&e.pointerId===look.id)look=null};
+
+const hands=[0,1].map(i=>{const c=r.xr.getController(i);rig.add(c);c.addEventListener('selectstart',use);return{c,m:mesh(new T.SphereGeometry(.12,8,6),'#4a342a',0,-9,0,rig),prev:null}});
+const hud=document.createElement('canvas');hud.width=1024;hud.height=96;const tex=new T.CanvasTexture(hud);
+const board=new T.Mesh(new T.PlaneGeometry(1.6,.15),new T.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}));board.position.set(0,.45,-1.5);board.renderOrder=9;cam.add(board);
+let shown='';
+function text(s){if(s===shown)return;shown=s;$('top').textContent=s;const c=hud.getContext('2d');c.clearRect(0,0,1024,96);c.fillStyle='#14213d';c.font='bold 36px system-ui';c.textAlign='center';c.fillText(s,512,60);tex.needsUpdate=true}
+if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{
+  $('vr').hidden=!ok;
+  $('vr').onclick=async()=>{try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});s.addEventListener('end',()=>{size();send(me)});await r.xr.setSession(s);rig.rotation.y=0;send(me)}catch(e){say('VR could not start here')}};
+}).catch(()=>{});
+
+function moveMe(dt){
+  const xr=r.xr.isPresenting,boost=clock<fast?1.7:1;let touching=false;
+  if(xr){
+    board.visible=true;
+    hands.forEach(h=>{
+      const local=h.c.position.clone().sub(cam.position).multiplyScalar(1.6).add(cam.position);
+      const w=local.clone().add(rig.position),g=ground(w);
+      if(w.y<g+.12){
+        touching=true;
+        if(h.prev){const d=local.clone().sub(h.prev).multiplyScalar(-boost);rig.position.add(d);vel.copy(d.divideScalar(dt)).clampLength(0,clock<high?13:8)}
+        rig.position.y+=Math.max(0,g+.12-(local.y+rig.position.y));
+        h.prev=local;
+      }else h.prev=null;
+      h.m.position.copy(local);
+    });
+  }else{
+    board.visible=false;cam.position.set(0,1.6,0);cam.rotation.set(pitch,yaw,0);
+    const x=mx+(keys.KeyD||0)-(keys.KeyA||0),z=my+(keys.KeyS||0)-(keys.KeyW||0),s=6*boost;
+    vel.x=(x*Math.cos(yaw)+z*Math.sin(yaw))*s;vel.z=(z*Math.cos(yaw)-x*Math.sin(yaw))*s;
+    if(jump&&vel.y===0)vel.y=clock<high?11:6;
+    jump=0;
+  }
+  if(!touching){vel.y-=12*dt;rig.position.addScaledVector(vel,dt)}
+  me.pos.set(rig.position.x+cam.position.x,0,rig.position.z+cam.position.z);
+  const g=ground(me.pos);
+  if(rig.position.y<g){
+    if(g-rig.position.y<.6||!g){rig.position.y=g;vel.y=0}
+    else rocks.forEach(([x,z,s,h])=>{const dx=me.pos.x-x,dz=me.pos.z-z,d=Math.hypot(dx,dz)||1;if(d<s&&rig.position.y<h){rig.position.x+=dx/d*(s-d);rig.position.z+=dz/d*(s-d)}});
+  }
+  const cx=Math.max(-24,Math.min(24,me.pos.x)),cz=Math.max(-34,Math.min(34,me.pos.z));
+  rig.position.x+=cx-me.pos.x;rig.position.z+=cz-me.pos.z;me.pos.set(cx,rig.position.y,cz);
+}
+const intruder=a=>a.team?a.pos.z>0:a.pos.z<0;
+const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+function play(dt){
+  moveMe(dt);
+  bots.forEach(b=>{
+    const p=b.g.position,enemy=flags[1-b.team];
+    let goal=enemy.holder===b?HOME[b.team]:enemy.g.position;
+    if(b.job==='guard'){const foe=actors.find(a=>a.team!==b.team&&intruder(a));goal=foe?foe.pos:HOME[b.team]}
+    const d=goal.clone().sub(p);d.y=0;
+    if(!(b.team&&clock<frozen)&&d.length()>.5)p.addScaledVector(d.normalize(),(b.job==='guard'?3.8:4.2)*dt);
+    p.y=ground(p);b.pos.copy(p);b.g.lookAt(goal.x,p.y,goal.z);
+  });
+  actors.forEach(a=>{
+    actors.forEach(b=>{if(a.team!==b.team&&intruder(a)&&flat(a.pos,b.pos)<1.2&&Math.abs(a.pos.y-b.pos.y)<1.5&&!(b.team&&clock<frozen)){if(b===me&&a!==me){coins+=10;bank()}if(a===me)say('Tagged! Back to base');send(a);a.pos.copy(a===me?HOME[0]:a.g.position)}});
+    const f=flags[1-a.team];
+    if(!f.holder&&flat(a.pos,f.g.position)<1.5){f.holder=a;say(a===me?'You have the flag, run home!':a.team?'Red took your flag!':'Your teammate has the flag')}
+    if(f.holder===a){
+      f.g.position.set(a.pos.x,a.pos.y+(a===me?.3:1),a.pos.z+(a===me?.7:0));
+      if(flat(a.pos,HOME[a.team])<2.5){if(++score[a.team]>=3)over=1;if(a===me){coins+=50;bank()}say(a.team?'Red scores':'Blue scores');send(a)}
+    }
+  });
+  walk+=dt*9;
+  bots.forEach(b=>b.g.userData.arms.forEach((m,i)=>m.rotation.x=Math.sin(walk+i*Math.PI)*.8));
+  const moving=mx||my||keys.KeyW||keys.KeyS||r.xr.isPresenting;
+  arms.forEach((m,i)=>{m.visible=!r.xr.isPresenting;m.position.z=-.8+(moving?Math.sin(walk+i*Math.PI)*.2:0)});
+  mine.visible=false;
+  twin.position.set(me.pos.x,me.pos.y,64-me.pos.z);
+  twin.rotation.y=r.xr.isPresenting?0:Math.PI-(yaw+Math.PI);
+  twin.userData.arms.forEach((m,i)=>m.rotation.x=moving?Math.sin(walk+i*Math.PI)*.8:0);
+  orbs.forEach(o=>{o.m.rotation.y+=dt*2;o.m.visible=clock>o.back;if(o.m.visible&&flat(me.pos,o.m.position)<1.3){power=o.k;o.back=clock+12;say('Got '+o.k)}});
+}
+reset();say('Grab the red flag and bring it home');
+let last=0;
+r.setAnimationLoop(t=>{
+  const dt=Math.min(.05,(t-last)/1000)||.016;last=t;clock+=dt;
+  if(!over)play(dt);
+  text(over?(score[0]>score[1]?'You win!':'Red wins.')+' Press Power to replay':clock<noteEnd?note:`Blue ${score[0]}  Red ${score[1]}  Power: ${power||'none'}`);
+  r.render(scene,cam);
+});
+</script>
+</body>
+</html>
