@@ -1,62 +1,34 @@
 <!doctype html>
-<meta name="viewport" content="width=device-width">
-<script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-<a-scene>
-  <a-plane rotation="-90 0 0" width="50" height="50" color="green"></a-plane>
-  <a-box position="0 1 -4" color="red"></a-box>
-  <a-sky color="skyblue"></a-sky>
-</a-scene>
-
-<div style="position:fixed;bottom:10px;left:10px;z-index:9">
-  <b id="bank">Coins: 100</b><br>
-  <button onclick="buy('Gold skin',50)">Gold skin (50)</button>
-  <button onclick="buy('Speed power',30)">Speed power (30)</button>
-</div>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vine Wars</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0}
+body{background:#8fd3ff;color:#14213d;font:700 16px system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+#top{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;padding:10px;text-align:center;background:#fffc;pointer-events:none}
+#bot{position:fixed;bottom:env(safe-area-inset-bottom,0px);right:0;padding:12px;display:flex;gap:8px}
+button{font:inherit;border:0;border-radius:99px;padding:14px 18px;background:#ffc43d;color:#14213d}
+</style>
+</head>
+<body>
+<div id="top"></div>
+<div id="bot"><button id="shop">Store</button><button id="vr" hidden>Enter VR</button><button id="pw">Power</button><button id="jp">Jump</button></div>
+<div id="store" hidden style="position:fixed;inset:25% 16px auto;background:#fff;border-radius:16px;padding:16px;text-align:center"><p id="bank"></p><button data-i="gold" data-p="100">Gold skin 100</button> <button data-i="pink" data-p="60">Pink skin 60</button><p></p><button data-i="speed" data-p="30">Speed 30</button> <button data-i="jump" data-p="30">Super jump 30</button> <button data-i="freeze" data-p="50">Freeze 50</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-let coins = 100, owned = [];
-function buy(item, price) {
-  if (owned.includes(item)) return alert('You already own it');
-  if (coins < price) return alert('Not enough coins');
-  coins -= price;
-  owned.push(item);
-  document.getElementById('bank').textContent = 'Coins: ' + coins;
-  if (item === 'Gold skin')
-    document.querySelector('a-box').setAttribute('color', 'gold');
-}
-</script><style>body, canvas { touch-action: none; }</style>
-<script>
-const cam = document.createElement('a-camera');
-cam.setAttribute('look-controls', 'enabled: false');
-document.querySelector('a-scene').appendChild(cam);
-
-let move, look, mx = 0, mz = 0, yaw = 0, pitch = 0;
-addEventListener('pointerdown', e => {
-  if (e.target.tagName === 'BUTTON') return;
-  const f = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  if (e.clientX < innerWidth / 2) move = f; else look = f;
-});
-addEventListener('pointermove', e => {
-  if (move && e.pointerId === move.id) {
-    mx = Math.max(-1, Math.min(1, (e.clientX - move.x) / 50));
-    mz = Math.max(-1, Math.min(1, (e.clientY - move.y) / 50));
-  }
-  if (look && e.pointerId === look.id) {
-    yaw -= (e.clientX - look.x) * 0.006;
-    pitch = Math.max(-1.2, Math.min(1.2, pitch - (e.clientY - look.y) * 0.005));
-    look.x = e.clientX; look.y = e.clientY;
-  }
-});
-function end(e) {
-  if (move && e.pointerId === move.id) { move = null; mx = mz = 0; }
-  if (look && e.pointerId === look.id) look = null;
-}
-addEventListener('pointerup', end);
-addEventListener('pointercancel', end);
-
-setInterval(() => {
-  if (!cam.object3D) return;
-  cam.object3D.rotation.set(pitch, yaw, 0, 'YXZ');
-  cam.object3D.position.x += (mx * Math.cos(yaw) + mz * Math.sin(yaw)) * 0.08;
-  cam.object3D.position.z += (mz * Math.cos(yaw) - mx * Math.sin(yaw)) * 0.08;
-}, 16);
-</script>
+const T=THREE,V=()=>new T.Vector3(),$=id=>document.getElementById(id);
+const scene=new T.Scene();scene.background=new T.Color('#8fd3ff');scene.fog=new T.Fog('#8fd3ff',30,80);
+scene.add(new T.HemisphereLight('#fff','#4a6b3a',1));
+const cam=new T.PerspectiveCamera(75,1,.05,120),rig=new T.Group();cam.rotation.order='YXZ';rig.add(cam);scene.add(rig);
+const r=new T.WebGLRenderer({antialias:true});r.xr.enabled=true;document.body.appendChild(r.domElement);
+function size(){r.setSize(innerWidth,document.body.clientHeight);cam.aspect=innerWidth/document.body.clientHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+function mesh(g,c,x=0,y=0,z=0,p=scene){const m=new T.Mesh(g,new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);p.add(m);return m}
+mesh(new T.BoxGeometry(50,1,70),'#6abf4b',0,-.5,0);
+mesh(new T.BoxGeometry(50,.02,.4),'#fff');
+const rocks=[[-8,8,2,1.2],[7,12,1.5,2],[0,0,3,1.5],[-12,-6,1,4],[11,-9,2,1],[-5,-16,1.5,2.2],[6,-18,1,3.5],[14,3,1,4],[-15,17,1.5,2],[3,19,1,1]];
+rocks.forEach(([x,z,s,h])=>mesh(new T.CylinderGeometry(s,s*1.2,h,7),h>3?'#8a5a33':'#8d
