@@ -252,4 +252,17 @@ const flies=new T.Points(new T.BufferGeometry().setFromPoints(pts),new T.PointsM
 flies.frustumCulled=false;
 flies.onBeforeRender=()=>{ flies.position.y=Math.sin(clock)*.3; };
 scene.add(flies);
+</script><script>
+function tag(){
+  const b=bots.find(b=>b.team===1 && flat(me.pos,b.g.position)<2.8 && me.pos.y<2.5);
+  if(!b) return say('Get closer to tag');
+  send(b); b.pos.copy(b.g.position);
+  coins+=10; bank(); beep(1000); say('Tagged! +10 coins');
+}
+const tb=document.createElement('button');
+tb.textContent='Tag';
+tb.onpointerdown=tag;
+$('bot').appendChild(tb);
+addEventListener('keydown',e=>{ if(e.code==='KeyF') tag(); });
+hands.forEach(h=>h.c.addEventListener('squeezestart',tag));
 </script>
